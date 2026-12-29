@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.CompilerServices;
 using MetroCarpinteria.App.Services;
 using Microsoft.Data.Sqlite;
 
@@ -203,6 +204,23 @@ internal static class StartupTests
                 "dirección del interruptor");
         });
 
+        run("Pausa: ninguna versión se publica sin el candado", () =>
+        {
+            // La publicación corre esta suite en Release antes de empaquetar, así que si
+            // alguien saca la consulta o la deja para después de abrir la base, no sale.
+#if !DEBUG
+            Assert.NotNull(
+                RemoteStatusService.ForThisCopy(new AppPaths(NewTempRoot())),
+                "la versión que se publica tiene que consultar siempre");
+#endif
+            var startup = File.ReadAllText(AppSourcePath());
+            var pause = startup.IndexOf("if (ShowPausedIfNeeded(", StringComparison.Ordinal);
+            var open = startup.IndexOf("AppHost.Initialize();", StringComparison.Ordinal);
+
+            Assert.True(pause >= 0, "el arranque dejó de preguntar si la app está pausada.");
+            Assert.True(open > pause, "hay que preguntar antes de abrir la base, no después.");
+        });
+
         run("Pausa: mirar si la configuración se lee no la toca", () => WithTempPaths(paths =>
         {
             Assert.True(SettingsService.CanRead(paths), "sin archivo se puede arrancar con lo recomendado.");
@@ -215,6 +233,10 @@ internal static class StartupTests
             Assert.Equal(File.ReadAllText(paths.SettingsPath), "{ roto", "el archivo tiene que quedar como estaba");
         }));
     }
+
+    private static string AppSourcePath([CallerFilePath] string thisFile = "") =>
+        Path.GetFullPath(Path.Combine(
+            Path.GetDirectoryName(thisFile)!, "..", "..", "src", "MetroCarpinteria.App", "App.xaml.cs"));
 
     private static RemoteStatusService Answering(AppPaths paths, string json) =>
         new(paths, _ => Task.FromResult(json));

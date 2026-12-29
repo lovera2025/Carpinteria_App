@@ -3,7 +3,7 @@
 Última actualización: **2026-12-29**. Publicado: **v2.0.1**.
 
 **Las cinco tandas están hechas** —A2, A, B, C y la revisión de Inventario—, la suite está en
-verde (324/324) y **no queda nada de plata abierto**: el riesgo de pagar dos veces un jornal
+verde (325/325) y **no queda nada de plata abierto**: el riesgo de pagar dos veces un jornal
 se cerró el 2026-09-06.
 
 **Publicado como `v2.0.0` el 2026-09-07**, con las cinco tandas adentro en una sola versión,
@@ -320,6 +320,21 @@ publicar una versión.**
   app que estaba pausada sigue pausada. Se reactiva con `false`.
 - Alcanza a **todas** las copias instaladas, no solo a la del taller.
 
+### Que no se esquive instalando otra versión
+
+Lo pidió Maximiliano. Hay dos barandas:
+
+- **De la v2.0.2 en adelante, todas la llevan.** Un test corta la publicación si alguien saca la
+  consulta del arranque o la deja para después de abrir la base.
+- **Los instaladores anteriores se ocultan al publicar** (último paso de `release.yml`). Pasan a
+  borrador, no se borran: se ven y se vuelven a publicar desde GitHub, en Releases. A las copias
+  instaladas no les cambia nada, porque buscan siempre en la última.
+
+Lo que queda abierto: quien ya tenga guardado un instalador viejo lo puede usar. La v2.0.0 y la
+v2.0.1 abren, pero con internet bajan solas la nueva y a la apertura siguiente quedan pausadas.
+De la v1.2.0 a la v1.9.1 no abren: el guardián ve que la base es más nueva. La v1.1.0 no tiene
+guardián, y es otro motivo para que no esté a mano.
+
 ### Lo que no se deduce del código
 
 - **Sin internet vale lo último que se supo** (`estado-remoto.json`, en la carpeta de datos). Si
@@ -329,7 +344,8 @@ publicar una versión.**
 - **Pausada no toca los datos**: se decide antes de `AppHost.Initialize()`, así que no abre la
   base, no migra y no respalda. El cartel dice «tus datos no se tocaron» y tiene que ser cierto.
 - **Pausada sigue buscando actualizaciones.** Si no, un error en la pausa misma no se podría
-  arreglar a distancia.
+  arreglar a distancia. Ensayado el 2026-12-29: una copia pausada encontró la v2.0.1, la bajó y
+  se instaló al cerrar el aviso.
 - **En Debug no pregunta**, para no dejar sin trabajar a quien la arregla. Para probarla ahí,
   la variable `METRO_ESTADO_URL` con la dirección del archivo.
 - **Es un aviso, no un candado.** El código es público y los datos están en su máquina.

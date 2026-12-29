@@ -97,3 +97,36 @@ jobs:
           --releaseName "Metro Carpintería ${{ steps.version.outputs.version }}"
           --tag v${{ steps.version.outputs.version }}
           --token ${{ secrets.GITHUB_TOKEN }}
+
+      # Que solo se pueda bajar la versión actual. Las anteriores a la v2.0.2 abren sin
+      # mirar si la app está pausada, y la v1.1.0 ni siquiera controla que la base sea más
+      # nueva que ella. Pasan a borrador, no se borran: los ve solo el dueño del repositorio,
+      # y se vuelven a publicar desde GitHub. No afecta a las copias instaladas, que
+      # buscan siempre en la última.
+      - name: Ocultar los instaladores anteriores
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTUAL: v${{ steps.version.outputs.version }}
+        run: |
+          # Primero se confirma que la nueva es la que GitHub ofrece como última: ocultar
+          # las demás sin eso dejaría a la app sin dónde actualizarse.
+          # Se insiste un poco, porque GitHub puede tardar unos segundos en darse por enterado.
+          for INTENTO in 1 2 3 4 5; do
+            ULTIMA=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName | tr -d '\r')
+            [ "$ULTIMA" = "$ACTUAL" ] && break
+            sleep "${ESPERA:-10}"
+          done
+          if [ "$ULTIMA" != "$ACTUAL" ]; then
+            echo "::error::La última publicada es $ULTIMA y no $ACTUAL; no se oculta nada."
+            exit 1
+          fi
+
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --exclude-drafts \
+            --json tagName --jq '.[].tagName' | tr -d '\r' |
+          while read -r TAG; do
+            if [ "$TAG" != "$ACTUAL" ]; then
+              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft < /dev/null
+              echo "Oculta: $TAG"
+            fi
+          done
