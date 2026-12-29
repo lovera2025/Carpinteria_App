@@ -84,6 +84,14 @@ public partial class App : Application
     /// <returns>Si quedó pausada, y por lo tanto no hay que seguir abriendo.</returns>
     private bool ShowPausedIfNeeded(AppPaths paths)
     {
+        // Abriendo la app de verdad nunca está listo todavía. Solo pasa en los tests, que
+        // inicializan los servicios por su cuenta: ahí no se sale a internet, porque la
+        // suite no puede dar distinto según si la app está pausada ese día.
+        if (AppHost.IsReady)
+        {
+            return false;
+        }
+
         if (RemoteStatusService.ForThisCopy(paths)?.GetAtStartup() is not { IsPaused: true } status)
         {
             return false;
