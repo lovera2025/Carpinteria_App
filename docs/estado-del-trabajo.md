@@ -1,17 +1,18 @@
 ﻿# Estado del trabajo — la caja del taller
 
-Última actualización: **2026-09-07**. Publicado: **v2.0.0**.
+Última actualización: **2026-12-29**. Publicado: **v2.0.1**.
 
 **Las cinco tandas están hechas** —A2, A, B, C y la revisión de Inventario—, la suite está en
-verde (315/315) y **no queda nada de plata abierto**: el riesgo de pagar dos veces un jornal
+verde (324/324) y **no queda nada de plata abierto**: el riesgo de pagar dos veces un jornal
 se cerró el 2026-09-06.
 
 **Publicado como `v2.0.0` el 2026-09-07**, con las cinco tandas adentro en una sola versión,
 y **ensayada la actualización completa** desde la 1.9.1 con una base en el esquema real del
 taller. Ver «Publicado» para cómo llega y qué se probó.
 
-**Queda una sola decisión abierta** y no es urgente: publicar o no un `v2.0.1` con el arreglo
-del guardián, que está en `master` sin tag. Ver «Lo que falta».
+**La `v2.0.1` salió el mismo día**, con el arreglo del guardián y el campo del monto.
+
+**La `v2.0.2` agrega una sola cosa: poder pausar la app a distancia.** Ver «La pausa a distancia».
 
 Ojo al cambiar a una rama vieja: la base local de prueba está en **esquema v15**, así que una
 rama que maneje hasta v14 no la abre. No es una falla —el guardián avisa y no toca los datos—
@@ -295,12 +296,53 @@ el build de acá te migra la base que también usa tu copia instalada.
 
 ---
 
+## La pausa a distancia (desde la v2.0.2)
+
+La app lee al abrir un archivo de GitHub que dice si está pausada. Si lo está, muestra un
+candado con «La aplicación está pausada» y no abre nada más. **Pausar y reactivar no necesita
+publicar una versión.**
+
+### Cómo se usa
+
+`estado.json`, en la rama **`estado`** del repositorio, que no tiene otra cosa:
+
+```json
+{ "pausada": true, "mensaje": "No es una falla. …" }
+```
+
+- **Pausar o reactivar**: en GitHub, elegir la rama `estado`, abrir `estado.json`, el lápiz,
+  cambiar `true` por `false` (o al revés) y Commit. GitHub tarda hasta 5 minutos en mostrarlo.
+- **Vale recién en la próxima apertura.** Si la app está abierta sigue andando hasta que la
+  cierre; y para reactivar tiene que cerrar el aviso y volver a abrir.
+- **`mensaje` es público**, como todo el repositorio: ni teléfonos ni nombres. Sin mensaje, usa
+  el que trae la app.
+- **No borrar la rama ni el archivo para reactivar.** Eso se lee como «no pude preguntar» y la
+  app que estaba pausada sigue pausada. Se reactiva con `false`.
+- Alcanza a **todas** las copias instaladas, no solo a la del taller.
+
+### Lo que no se deduce del código
+
+- **Sin internet vale lo último que se supo** (`estado-remoto.json`, en la carpeta de datos). Si
+  nunca pudo preguntar, abre: el taller trabaja sin conexión y no puede quedar trabado por eso.
+- **Un archivo mal escrito se ignora.** Ni pausa ni reactiva.
+- **Espera 3 segundos como mucho.** Si la respuesta llega después, queda para la próxima.
+- **Pausada no toca los datos**: se decide antes de `AppHost.Initialize()`, así que no abre la
+  base, no migra y no respalda. El cartel dice «tus datos no se tocaron» y tiene que ser cierto.
+- **Pausada sigue buscando actualizaciones.** Si no, un error en la pausa misma no se podría
+  arreglar a distancia.
+- **En Debug no pregunta**, para no dejar sin trabajar a quien la arregla. Para probarla ahí,
+  la variable `METRO_ESTADO_URL` con la dirección del archivo.
+- **Es un aviso, no un candado.** El código es público y los datos están en su máquina.
+- **Sin acceso a los datos mientras dure**, por decisión de Maximiliano: se le ofreció un botón
+  a los respaldos y un modo de solo lectura, y eligió solo el aviso.
+
+---
+
 ## Lo que falta
 
-### Una decisión, y nada más
+### El guardián dejó de ser un callejón sin salida (publicado en la v2.0.1)
 
-Después de `v2.0.0` quedaron en `master` dos commits sin publicar. Uno es este documento; el
-otro es `6ddd762`, **el callejón sin salida del guardián**:
+`6ddd762`:
 
 Si la base es más nueva que el programa, `AppHost.Initialize()` tira antes de llegar a la
 línea que busca actualizaciones. El cartel decía «actualizá antes de abrirla» y actualizar
@@ -309,11 +351,8 @@ consulta, baja, instala y reabre sola. Aparece **solo** en ese fallo —un probl
 permisos no se arregla actualizando— y se probó forzando el caso real: `PRAGMA user_version
 = 99` sobre la base local, abrir la app, ver la ventana, y devolverla a 15.
 
-**No es urgente**: por el camino normal el carpintero no lo toca, y eso quedó probado en el
-ensayo de arriba. Es una red por si una actualización se aplica a medias o queda dando
-vueltas una copia vieja. La recomendación fue **dejarlo para la próxima versión**, en vez de
-publicar un tag solo por esto — que además es lo que él prefiere: una sola versión con todo
-adentro, en vez de ir tirando actualizaciones cada rato.
+Por el camino normal el carpintero no lo toca, y eso quedó probado en el ensayo de arriba. Es
+una red por si una actualización se aplica a medias o queda dando vueltas una copia vieja.
 
 ### Lo único sin verificar
 

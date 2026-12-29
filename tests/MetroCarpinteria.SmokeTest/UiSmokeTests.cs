@@ -1331,6 +1331,41 @@ internal static class UiSmokeTests
             otra.Close();
         });
 
+        run("UI: la pantalla de pausa dice qué pasa, entra entera y no tiene botones", () =>
+        {
+            var window = new PausedWindow(RemoteStatus.DefaultMessage);
+            var content = (FrameworkElement)window.Content;
+            var title = (System.Windows.Controls.TextBlock)window.FindName("TitleText");
+            var message = (System.Windows.Controls.TextBlock)window.FindName("MessageText");
+
+            Assert.Equal(title.Text, "La aplicación está pausada", "título");
+            Assert.Equal(message.Text, RemoteStatus.DefaultMessage, "mensaje");
+
+            // El tamaño con que abre y el mínimo, descontando el marco de la ventana.
+            foreach (var size in new[] { new Size(884, 540), new Size(window.MinWidth - 16, window.MinHeight - 40) })
+            {
+                content.Measure(size);
+                content.Arrange(new Rect(size));
+                content.UpdateLayout();
+
+                foreach (var part in new[] { title, message })
+                {
+                    var area = part.TransformToAncestor(content).TransformBounds(new Rect(part.RenderSize));
+
+                    Assert.True(
+                        area.Height > 0 && new Rect(size).Contains(area),
+                        $"«{part.Name}» no entra en {size}: quedó en {area}.");
+                }
+            }
+
+            Assert.False(
+                FindAllVisual<System.Windows.Controls.Primitives.ButtonBase>(content)
+                    .Any(b => b is not System.Windows.Controls.Primitives.RepeatButton),
+                "el aviso va sin botones.");
+
+            window.Close();
+        });
+
         run("UI: ninguna pantalla queda invisible por olvidar el trigger que la muestra", () =>
         {
             // Las pantallas arrancan con el root en Opacity 0 y una animación de entrada

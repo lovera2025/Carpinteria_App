@@ -28,6 +28,28 @@ public sealed class SettingsService
     /// </summary>
     public string? CorruptFileName { get; private set; }
 
+    /// <summary>
+    /// Si la configuración se puede leer, sin tocarla. Crear el servicio con un archivo
+    /// roto lo aparta y escribe uno nuevo, y el aviso de que los porcentajes volvieron a los
+    /// recomendados sale una sola vez: quien no pueda mostrarlo tiene que preguntar antes.
+    /// </summary>
+    public static bool CanRead(AppPaths paths)
+    {
+        try
+        {
+            if (File.Exists(paths.SettingsPath))
+            {
+                JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(paths.SettingsPath), JsonOptions);
+            }
+
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public AppSettings Load()
     {
         CorruptFileName = null;

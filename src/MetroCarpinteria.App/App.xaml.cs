@@ -8,6 +8,12 @@ namespace MetroCarpinteria.App;
 public partial class App : Application
 {
     /// <summary>
+    /// El actualizador mientras la app está pausada. El de <see cref="AppHost"/> no existe
+    /// en ese estado, porque los servicios nunca se inicializan.
+    /// </summary>
+    private UpdateService? _pausedUpdates;
+
+    /// <summary>
     /// Entrada de la aplicación. Existe a mano (en vez del Main que genera WPF) porque
     /// Velopack tiene que correr su bootstrap antes que nada: durante una instalación o
     /// una actualización el ejecutable se invoca con parámetros especiales y tiene que
@@ -41,6 +47,12 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
+        // Antes de Initialize a propósito: pausada, la base no se abre ni se migra.
+        if (ShowPausedIfNeeded(new AppPaths()))
+        {
+            return;
+        }
+
         try
         {
             AppHost.Initialize();
@@ -67,6 +79,54 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// Muestra el aviso y nada más si la app está pausada a distancia.
+    /// </summary>
+    /// <returns>Si quedó pausada, y por lo tanto no hay que seguir abriendo.</returns>
+    private bool ShowPausedIfNeeded(AppPaths paths)
+    {
+        if (RemoteStatusService.ForThisCopy(paths)?.GetAtStartup() is not { IsPaused: true } status)
+        {
+            return false;
+        }
+
+        LogService.Info("App", "La app está pausada: se muestra el aviso y no se abre la base.");
+
+        MainWindow = new Views.PausedWindow(status.Message);
+        MainWindow.Show();
+
+        StartUpdateCheckWhilePaused(paths);
+        return true;
+    }
+
+    /// <summary>
+    /// Pausada también se actualiza. Si no, un error en la pausa misma no se podría
+    /// corregir a distancia: habría que ir hasta la notebook.
+    /// </summary>
+    private void StartUpdateCheckWhilePaused(AppPaths paths)
+    {
+        if (!SettingsService.CanRead(paths))
+        {
+            LogService.Warning("App", "Pausada y con la configuración ilegible: no se buscan actualizaciones.");
+            return;
+        }
+
+        var updates = new UpdateService(new SettingsService(paths));
+        _pausedUpdates = updates;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await updates.CheckAndDownloadOnStartupAsync();
+            }
+            catch (Exception ex)
+            {
+                LogService.Warning("App", $"Pausada: no se pudo buscar la actualización: {ex.Message}");
+            }
+        });
+    }
+
+    /// <summary>
     /// Si la configuración estaba ilegible se arrancó con los valores por defecto. Hay
     /// que decirlo: si no, los porcentajes del taller vuelven a los recomendados y el
     /// primer presupuesto del día sale con otro precio sin que nadie sepa por qué.
@@ -89,6 +149,7 @@ public partial class App : Application
 
         // Después del respaldo: si algo salió mal actualizando, los datos ya están a salvo.
         AppHost.ApplyPendingUpdateOnExit();
+        _pausedUpdates?.ApplyPendingOnExit();
 
         base.OnExit(e);
     }

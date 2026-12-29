@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using MetroCarpinteria.App.Services;
 using Microsoft.Data.Sqlite;
@@ -104,6 +105,134 @@ internal static class StartupTests
 
             LogService.Bootstrap();
         });
+
+        run("Pausa: obedece al archivo, y reactivar la abre", () => WithTempPaths(paths =>
+        {
+            var paused = Answering(paths, """{ "pausada": true, "mensaje": "Volvemos el lunes." }""").GetAtStartup();
+            Assert.True(paused.IsPaused, "el archivo dice pausada y la app abrió igual.");
+            Assert.Equal(paused.Message, "Volvemos el lunes.", "el mensaje sale del archivo");
+
+            var open = Answering(paths, """{ "pausada": false }""").GetAtStartup();
+            Assert.False(open.IsPaused, "se reactivó y siguió pausada.");
+
+            // Lo que no puede pasar es que el recuerdo de la pausa le gane a la reactivación.
+            Assert.False(Offline(paths).GetAtStartup().IsPaused, "reactivada, sin internet tiene que seguir abierta.");
+        }));
+
+        run("Pausa: sin internet vale lo último que se supo", () => WithTempPaths(paths =>
+        {
+            Assert.False(
+                Offline(paths).GetAtStartup().IsPaused,
+                "sin haber podido preguntar nunca, la app tiene que abrir: el taller trabaja sin internet.");
+
+            Answering(paths, """{ "pausada": true, "mensaje": "Volvemos el lunes." }""").GetAtStartup();
+
+            var offline = Offline(paths).GetAtStartup();
+            Assert.True(offline.IsPaused, "cortar internet no puede reactivar la app.");
+            Assert.Equal(offline.Message, "Volvemos el lunes.", "y se recuerda también el mensaje");
+        }));
+
+        run("Pausa: un archivo mal escrito no pausa ni reactiva", () => WithTempPaths(paths =>
+        {
+            string[] broken =
+            [
+                "", "404: Not Found", "{", "[]", "null", "true", "{}",
+                """{ "pausada": "true" }""", """{ "pausada": 1 }""", """{ "pausada": null }"""
+            ];
+
+            foreach (var json in broken)
+            {
+                Assert.False(Answering(paths, json).GetAtStartup().IsPaused, $"«{json}» no puede pausar la app.");
+            }
+
+            Answering(paths, """{ "pausada": true }""").GetAtStartup();
+
+            foreach (var json in broken)
+            {
+                Assert.True(Answering(paths, json).GetAtStartup().IsPaused, $"«{json}» no puede reactivar la app.");
+            }
+
+            // Y si lo que se rompe es la copia guardada, se abre: es como no saber nada.
+            File.WriteAllText(paths.RemoteStatusPath, "{ roto");
+            Assert.False(Offline(paths).GetAtStartup().IsPaused, "con el recuerdo ilegible tiene que abrir.");
+        }));
+
+        run("Pausa: sin mensaje, o con uno vacío, dice el de siempre", () =>
+        {
+            foreach (var json in new[]
+                     {
+                         """{ "pausada": true }""", """{ "pausada": true, "mensaje": "  " }""",
+                         """{ "pausada": true, "mensaje": 5 }"""
+                     })
+            {
+                Assert.Equal(
+                    RemoteStatusService.Parse(json)?.Message,
+                    RemoteStatus.DefaultMessage,
+                    $"el aviso no puede quedar mudo con {json}");
+            }
+        });
+
+        run("Pausa: una conexión lenta no demora el arranque, y queda para la próxima", () => WithTempPaths(paths =>
+        {
+            var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var slow = new RemoteStatusService(paths, _ => answer.Task);
+
+            var clock = Stopwatch.StartNew();
+            var first = slow.GetAtStartup(TimeSpan.FromMilliseconds(100));
+
+            Assert.False(first.IsPaused, "sin respuesta y sin nada guardado tiene que abrir.");
+            Assert.True(
+                clock.Elapsed < RemoteStatusService.StartupWait,
+                $"tenía que dejar de esperar, y tardó {clock.Elapsed.TotalSeconds:0.0} s.");
+
+            answer.SetResult("""{ "pausada": true }""");
+
+            Assert.True(
+                SpinWait.SpinUntil(() => File.Exists(paths.RemoteStatusPath), TimeSpan.FromSeconds(5)),
+                "la respuesta que llegó tarde tenía que quedar guardada.");
+            Assert.True(Offline(paths).GetAtStartup().IsPaused, "y aplicarse en la apertura siguiente.");
+        }));
+
+        run("Pausa: se lee de la rama «estado» del repositorio", () =>
+        {
+            // Si esta dirección cambia, las copias instaladas dejan de enterarse: ni se
+            // pausan ni se reactivan, y no hay ningún error a la vista.
+            Assert.Equal(
+                RemoteStatusService.StatusUrl,
+                "https://raw.githubusercontent.com/lovera2025/Carpinteria_App/estado/estado.json",
+                "dirección del interruptor");
+        });
+
+        run("Pausa: mirar si la configuración se lee no la toca", () => WithTempPaths(paths =>
+        {
+            Assert.True(SettingsService.CanRead(paths), "sin archivo se puede arrancar con lo recomendado.");
+            Assert.False(File.Exists(paths.SettingsPath), "y preguntar no puede crearlo.");
+
+            Directory.CreateDirectory(paths.RootDirectory);
+            File.WriteAllText(paths.SettingsPath, "{ roto");
+
+            Assert.False(SettingsService.CanRead(paths), "un archivo partido no se puede leer.");
+            Assert.Equal(File.ReadAllText(paths.SettingsPath), "{ roto", "el archivo tiene que quedar como estaba");
+        }));
+    }
+
+    private static RemoteStatusService Answering(AppPaths paths, string json) =>
+        new(paths, _ => Task.FromResult(json));
+
+    private static RemoteStatusService Offline(AppPaths paths) =>
+        new(paths, _ => throw new System.Net.Http.HttpRequestException("sin internet"));
+
+    private static void WithTempPaths(Action<AppPaths> test)
+    {
+        var root = NewTempRoot();
+        try
+        {
+            test(new AppPaths(root));
+        }
+        finally
+        {
+            TryDelete(root);
+        }
     }
 
     private static string NewTempRoot() =>

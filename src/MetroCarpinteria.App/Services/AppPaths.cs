@@ -19,6 +19,9 @@ public sealed class AppPaths
     public string DatabasePath => Path.Combine(DataDirectory, "carpinteria.db");
     public string SettingsPath => Path.Combine(RootDirectory, "settings.json");
 
+    /// <summary>Lo último que se supo del interruptor a distancia, para cuando no hay internet.</summary>
+    public string RemoteStatusPath => Path.Combine(RootDirectory, "estado-remoto.json");
+
     public void EnsureDirectories()
     {
         Directory.CreateDirectory(DataDirectory);
