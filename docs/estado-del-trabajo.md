@@ -1,6 +1,6 @@
 ﻿# Estado del trabajo — la caja del taller
 
-Última actualización: **2026-12-29**. Publicado: **v2.0.1**.
+Última actualización: **2026-12-29**. Publicado: **v2.0.2**, y **en pausa**.
 
 **Las cinco tandas están hechas** —A2, A, B, C y la revisión de Inventario—, la suite está en
 verde (325/325) y **no queda nada de plata abierto**: el riesgo de pagar dos veces un jornal
@@ -12,7 +12,8 @@ taller. Ver «Publicado» para cómo llega y qué se probó.
 
 **La `v2.0.1` salió el mismo día**, con el arreglo del guardián y el campo del monto.
 
-**La `v2.0.2` agrega una sola cosa: poder pausar la app a distancia.** Ver «La pausa a distancia».
+**La `v2.0.2` agrega una sola cosa: poder pausar la app a distancia.** Se publicó el 2026-12-29
+con la pausa ya puesta. Ver «La pausa a distancia».
 
 Ojo al cambiar a una rama vieja: la base local de prueba está en **esquema v15**, así que una
 rama que maneje hasta v14 no la abre. No es una falla —el guardián avisa y no toca los datos—
@@ -346,6 +347,10 @@ guardián, y es otro motivo para que no esté a mano.
 - **Pausada sigue buscando actualizaciones.** Si no, un error en la pausa misma no se podría
   arreglar a distancia. Ensayado el 2026-12-29: una copia pausada encontró la v2.0.1, la bajó y
   se instaló al cerrar el aviso.
+- **El camino del taller se ensayó el día que se publicó**: una v2.0.1 abrió normal, bajó la
+  v2.0.2, se instaló al cerrar y a la apertura siguiente quedó pausada. Si la reabre en los
+  primeros segundos después de cerrar, Velopack todavía está instalando y se la cierra: hay que
+  abrirla de nuevo. Es así con cualquier actualización, no es de la pausa.
 - **En Debug no pregunta**, para no dejar sin trabajar a quien la arregla. Para probarla ahí,
   la variable `METRO_ESTADO_URL` con la dirección del archivo.
 - **Es un aviso, no un candado.** El código es público y los datos están en su máquina.
